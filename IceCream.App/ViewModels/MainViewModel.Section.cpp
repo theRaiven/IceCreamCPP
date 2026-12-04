@@ -162,7 +162,7 @@ namespace IceCream::App::ViewModels
 
 		if (normalAxis == 1)
 		{
-			sectionRotation_.X = -90;
+			sectionRotation_.X = 90;
 		}
 
 		try
