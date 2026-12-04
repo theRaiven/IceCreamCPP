@@ -17,7 +17,6 @@
 
 namespace IceCream::App::ViewModels
 {
-	// Separate from the measured mesh: finite, translucent guides for g(x,y,z)=0.
 	struct ConstraintSurface
 	{
 		std::string Condition;
@@ -86,7 +85,6 @@ namespace IceCream::App::ViewModels
 		int DependentAxis() const { return dependentAxis_; }
 		void SetDependentAxis(int axis);
 		glm::dmat3 SurfaceRotation() const;
-		// Formula and mesh remain in local (u,v,w) coordinates; only this matrix changes.
 		/// <summary>
 		/// Создаёт мороженое с начальными параметрами.
 		/// </summary>

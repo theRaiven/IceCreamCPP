@@ -48,8 +48,12 @@ struct AppearanceSettings
     void SetColor(ColorRole role, glm::vec4 color)
     {
         for (int i = 0; i < 4; ++i)
+        {
             if (!std::isfinite(color[i]) || color[i] < 0 || color[i] > 1)
-                throw std::invalid_argument("Color channel outside 0..1");
+            {
+                throw std::invalid_argument("Компоненты цвета должны быть конечными числами от 0 до 1.");
+            }
+        }
         Colors.at(static_cast<size_t>(role)) = color;
     }
     void SetTheme(bool light)
@@ -67,8 +71,12 @@ struct AppearanceSettings
                    light ? glm::vec4(.70f, .12f, .55f, 1) : glm::vec4(.98f, .38f, .84f, 1),
                    glm::vec4(.90f, .24f, .22f, 1), glm::vec4(.15f, .65f, .30f, 1), glm::vec4(.20f, .48f, .95f, 1)}};
         if (initialized)
+        {
             for (size_t i = 5; i < Colors.size(); ++i)
+            {
                 Colors[i] = previous[i];
+            }
+        }
     }
 };
 } // namespace IceCream::App::ViewModels
