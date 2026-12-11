@@ -9,6 +9,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IceCream.Core", "IceCream.C
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IceCream.Tests", "IceCream.Tests\IceCream.Tests.vcxproj", "{A8287334-B3B4-57AC-6DC6-3377099D4472}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "IceCream.Benchmarks", "IceCream.Benchmarks\IceCream.Benchmarks.vcxproj", "{91E38BCC-A5C6-43AF-836F-F2AD491518A6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -27,6 +29,10 @@ Global
 		{A8287334-B3B4-57AC-6DC6-3377099D4472}.Debug|x64.Build.0 = Debug|x64
 		{A8287334-B3B4-57AC-6DC6-3377099D4472}.Release|x64.ActiveCfg = Release|x64
 		{A8287334-B3B4-57AC-6DC6-3377099D4472}.Release|x64.Build.0 = Release|x64
+		{91E38BCC-A5C6-43AF-836F-F2AD491518A6}.Debug|x64.ActiveCfg = Debug|x64
+		{91E38BCC-A5C6-43AF-836F-F2AD491518A6}.Debug|x64.Build.0 = Debug|x64
+		{91E38BCC-A5C6-43AF-836F-F2AD491518A6}.Release|x64.ActiveCfg = Release|x64
+		{91E38BCC-A5C6-43AF-836F-F2AD491518A6}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

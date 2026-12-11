@@ -1,0 +1,11 @@
+{
+  "dependencies": [
+    "freeglut",
+    "glew",
+    "glm",
+    {
+      "name": "symengine",
+      "default-features": false
+    }
+  ]
+}

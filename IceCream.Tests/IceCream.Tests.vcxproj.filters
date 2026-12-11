@@ -72,6 +72,36 @@
     <ClCompile Include="Services\FigureSerializerTests.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
+    <ClCompile Include="Concurrency\ThreadPoolTests.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="..\IceCream.App\ViewModels\MainViewModel.Appearance.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="..\IceCream.App\ViewModels\MainViewModel.Bounds.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="..\IceCream.App\ViewModels\MainViewModel.Common.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="..\IceCream.App\ViewModels\MainViewModel.HeightField.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="..\IceCream.App\ViewModels\MainViewModel.ImplicitSurface.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="..\IceCream.App\ViewModels\MainViewModel.InequalityBody.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="..\IceCream.App\ViewModels\MainViewModel.Integrals.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="..\IceCream.App\ViewModels\MainViewModel.Section.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
+    <ClCompile Include="Concurrency\ParallelAlgorithmsTests.cpp">
+      <Filter>Исходные файлы</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">

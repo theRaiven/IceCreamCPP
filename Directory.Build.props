@@ -1,0 +1,9 @@
+<Project>
+	<PropertyGroup>
+		<VcpkgEnabled>true</VcpkgEnabled>
+		<VcpkgEnableManifest>true</VcpkgEnableManifest>
+		<VcpkgManifestInstall>false</VcpkgManifestInstall>
+		<VcpkgInstalledDir Condition="'$(ICECREAM_VCPKG_DIR)' != ''">$(ICECREAM_VCPKG_DIR)</VcpkgInstalledDir>
+		<VcpkgTriplet>x64-windows</VcpkgTriplet>
+	</PropertyGroup>
+</Project>

@@ -2,6 +2,7 @@
 #include "../../IceCream.App/ViewModels/MainViewModel.h"
 #include "../../IceCream.Core/Services/Meshing/MeshClipper.h"
 #include "../../IceCream.Core/Expressions/Inequalities/InequalityParser.h"
+#include "../../IceCream.App/Views/Graphics/Render/MeshNormals.h"
 #include <algorithm>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -500,6 +501,225 @@ namespace IceCream::Tests::Services
             Assert::AreEqual(300.0,model.SectionPosition().X);
             Assert::AreEqual(-1000.0,model.SectionPosition().Y);
             Assert::AreEqual(800.0,model.SectionPosition().Z);
+        }
+
+        TEST_METHOD(ClippedParaboloidHasClosedVolume)
+        {
+            MainViewModel model;
+
+            model.ApplyImplicitSurface(
+                "x^2+y^2-z=0",
+                { -3, -3, -1 },
+                { 3, 3, 5 },
+                48, 48, 48,
+                "z<=4"
+            );
+
+            Assert::IsTrue(model.HasVolume());
+
+            Assert::AreEqual(
+                8.0 * std::acos(-1.0),
+                model.Volume(),
+                0.5
+            );
+        }
+
+        TEST_METHOD(PlanarClippingUsesExactIntersection)
+        {
+            TriangleMesh source(
+                {
+                    { 0, 0, 0 },
+                    { 2, 0, 0 },
+                    { 0, 2, 0 }
+                },
+                { 0, 1, 2 });
+
+            auto region = InequalityRegion(
+                InequalityParser::Parse("x<=0.7"));
+
+            auto clipped = MeshClipper().Clip(source, region);
+
+            Assert::AreEqual(size_t(2), clipped.TriangleCount());
+            Assert::AreEqual(size_t(4), clipped.Vertices().size());
+
+            int boundaryPoints = 0;
+
+            for (const auto& point : clipped.Vertices())
+            {
+                Assert::IsTrue(point.X <= 0.7 + 1e-12);
+
+                if (std::abs(point.X - 0.7) < 1e-12)
+                {
+                    boundaryPoints++;
+                }
+            }
+
+            Assert::AreEqual(2, boundaryPoints);
+        }
+
+        TEST_METHOD(PlanarCapClosesClippedTetrahedron)
+        {
+            TriangleMesh source(
+                {
+                    { 0, 0, 0 },
+                    { 2, 0, 0 },
+                    { 0, 2, 0 },
+                    { 0, 0, 2 }
+                },
+                {
+                    0, 2, 1,
+                    0, 1, 3,
+                    0, 3, 2,
+                    1, 2, 3
+                });
+
+            auto region = InequalityRegion(
+                InequalityParser::Parse("z<=1"));
+
+            MeshClipper clipper;
+            VolumeCalculator calculator;
+
+            auto clipped = clipper.Clip(source, region);
+
+            Assert::IsFalse(calculator.TryCalculate(clipped).has_value());
+
+            auto closed = clipper.TryCapPlanarBoundary(
+                clipped, region.GetInequalities().front());
+
+            Assert::IsTrue(closed.has_value());
+
+            auto volume = calculator.TryCalculate(*closed);
+
+            Assert::IsTrue(volume.has_value());
+            Assert::AreEqual(7.0 / 6.0, *volume, 1e-10);
+
+            Assert::AreEqual(
+                clipped.Vertices().size() + 1,
+                closed->Vertices().size());
+
+            const auto& groups = closed->SmoothingGroups();
+
+            Assert::AreEqual(closed->TriangleCount(), groups.size());
+
+            for (size_t i = 0; i < groups.size(); i++)
+            {
+                Assert::AreEqual(
+                    i < clipped.TriangleCount() ? size_t(0) : size_t(1),
+                    groups[i]);
+            }
+        }
+
+        TEST_METHOD(SmoothingGroupsSeparateNormals)
+        {
+            TriangleMesh mesh(
+                {
+                    { 0, 0, 0 },
+                    { 1, 0, 0 },
+                    { 0, 1, 0 },
+                    { 0, -1, 0.2 }
+                },
+                { 0, 1, 2, 1, 0, 3 },
+                { 0, 1 });
+
+            auto normals = IceCream::App::Views::Graphics::CalculateCornerNormals(
+                mesh, {}, 40.0);
+
+            Assert::AreEqual(0.0f, normals[0].y, 1e-6f);
+            Assert::AreEqual(1.0f, normals[0].z, 1e-6f);
+
+            Assert::IsTrue(normals[4].y > 0.1f);
+        }
+
+        TEST_METHOD(MultiplePlanarCapsPreserveSmoothingGroups)
+        {
+            TriangleMesh source(
+                {
+                    { 0, 0, 0 },
+                    { 2, 0, 0 },
+                    { 0, 2, 0 },
+                    { 0, 0, 2 }
+                },
+                {
+                    0, 2, 1,
+                    0, 1, 3,
+                    0, 3, 2,
+                    1, 2, 3
+                });
+
+                auto region = InequalityRegion(
+                    InequalityParser::Parse("z<=1,x<=0.5"));
+
+            auto closed = MeshClipper().TryClipClosedPlanar(source, region);
+
+            Assert::IsTrue(closed.has_value());
+
+            auto volume = VolumeCalculator().TryCalculate(*closed);
+
+            Assert::IsTrue(volume.has_value());
+            Assert::AreEqual(0.625, *volume, 1e-10);
+
+            const auto& groups = closed->SmoothingGroups();
+
+            Assert::AreEqual(closed->TriangleCount(), groups.size());
+
+            for (size_t group = 0; group <= 2; group++)
+            {
+                Assert::IsTrue(
+                    std::find(groups.begin(), groups.end(), group) != groups.end());
+            }
+        }
+
+        TEST_METHOD(ClippedSphereUsesPlanarCap)
+        {
+            MainViewModel model;
+
+            model.ApplyImplicitSurface(
+                "x^2+y^2+z^2=9",
+                { -4, -4, -4 },
+                { 4, 4, 4 },
+                32, 32, 32,
+                "z<=0");
+
+            Assert::IsTrue(model.HasVolume());
+
+            Assert::AreEqual(
+                18.0 * std::acos(-1.0), model.Volume(), 1.0);
+
+            const auto& groups = model.Body().Mesh().SmoothingGroups();
+
+            Assert::IsFalse(groups.empty());
+
+            Assert::IsTrue(
+                std::find(groups.begin(), groups.end(), size_t(1)) != groups.end());
+        }
+
+        TEST_METHOD(HighResolutionParaboloidUsesPlanarCap)
+        {
+            auto expression = ExpressionParser::CompileEquation("x^2+y^2-z=0");
+
+            auto mesh = ImplicitSurfaceBuilder().Build(
+                expression, { -4, -4, -4 }, { 5, 4, 5 },
+                100, 100, 100);
+
+            auto region = InequalityRegion(
+                InequalityParser::Parse("z<4"));
+
+            MeshClipper clipper;
+
+            auto clipped = clipper.Clip(mesh, region);
+
+            auto closed = clipper.TryCapPlanarBoundary(
+                clipped, region.GetInequalities().front());
+
+            Assert::IsTrue(closed.has_value(),
+                L"Не удалось построить плоскую крышку");
+
+            auto volume = VolumeCalculator().TryCalculate(*closed);
+
+            Assert::IsTrue(volume.has_value(),
+                L"Сетка не замкнута");
+
+            Assert::AreEqual(8.0 * std::acos(-1.0), *volume, 0.1);
         }
     };
 }

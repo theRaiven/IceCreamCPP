@@ -1,6 +1,7 @@
 #include "../pch.h"
 #include "../../IceCream.Core/Expressions/Inequalities/Inequality.h"
 #include "../../IceCream.Core/Expressions/Parsing/ExpressionParser.h"
+#include "../../IceCream.Core/Expressions/Inequalities/InequalityParser.h"
 
 #include <limits>
 #include <stdexcept>
@@ -391,5 +392,58 @@ namespace IceCream::Tests::Inequalities
             Assert::AreEqual(0, cracks);
         }
 
+
+        TEST_METHOD(LinearInequality)
+        {
+            auto inequalities = InequalityParser::Parse("z<=4");
+            auto coefficients = inequalities[0].Coefficients();
+
+            Assert::IsTrue(coefficients.has_value());
+
+            Assert::AreEqual(0.0, coefficients->A, 1e-12);
+            Assert::AreEqual(0.0, coefficients->B, 1e-12);
+            Assert::AreEqual(1.0, coefficients->C, 1e-12);
+            Assert::AreEqual(-4.0, coefficients->D, 1e-12);
+        }
+
+        TEST_METHOD(ReversedLinearInequality)
+        {
+            auto inequalities = InequalityParser::Parse("z>=4");
+            auto coefficients = inequalities[0].Coefficients();
+
+            Assert::IsTrue(coefficients.has_value());
+
+            Assert::AreEqual(-1.0, coefficients->C, 1e-12);
+            Assert::AreEqual(4.0, coefficients->D, 1e-12);
+        }
+
+        TEST_METHOD(ChainedLinearInequalities)
+        {
+            auto inequalities = InequalityParser::Parse("0<=z<=4");
+
+            Assert::IsTrue(inequalities.size() == 2);
+
+            auto lower = inequalities[0].Coefficients();
+            auto upper = inequalities[1].Coefficients();
+
+            Assert::IsTrue(lower.has_value());
+            Assert::IsTrue(upper.has_value());
+
+            Assert::AreEqual(-1.0, lower->C, 1e-12);
+            Assert::AreEqual(0.0, lower->D, 1e-12);
+
+            Assert::AreEqual(1.0, upper->C, 1e-12);
+            Assert::AreEqual(-4.0, upper->D, 1e-12);
+        }
+
+        TEST_METHOD(NonlinearInequality)
+        {
+            auto inequalities = InequalityParser::Parse("x*x+y*y<=9");
+
+            Assert::IsFalse(inequalities[0].Coefficients().has_value());
+
+            Assert::IsTrue(inequalities[0].IsSatisfied(1, 1, 0));
+            Assert::IsFalse(inequalities[0].IsSatisfied(4, 4, 0));
+        }
     };
 }
