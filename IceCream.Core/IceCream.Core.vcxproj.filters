@@ -76,6 +76,8 @@
     <ClCompile Include="Services\Meshing\InequalityBodyBuilder.cpp" />
     <ClCompile Include="Services\SaveData\FigureSerializer.cpp" />
     <ClCompile Include="Services\SaveData\FigureFileService.cpp" />
+    <ClCompile Include="Concurrency\ThreadPool.cpp" />
+    <ClCompile Include="Expressions\Parsing\LinearAnalyzer.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Geometry\Primitives\Plane3D.h">
@@ -148,5 +150,8 @@
     <ClInclude Include="Services\SaveData\FigureData.h" />
     <ClInclude Include="Services\SaveData\FigureSerializer.h" />
     <ClInclude Include="Services\SaveData\FigureFileService.h" />
+    <ClInclude Include="Concurrency\ThreadPool.h" />
+    <ClInclude Include="Concurrency\ParallelAlgorithms.h" />
+    <ClInclude Include="Expressions\Parsing\LinearAnalyzer.h" />
   </ItemGroup>
 </Project>

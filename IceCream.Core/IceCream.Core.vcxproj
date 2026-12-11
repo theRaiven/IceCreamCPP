@@ -37,7 +37,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
-      <LanguageStandard>stdcpp17</LanguageStandard>
+      <LanguageStandard>stdcpp20</LanguageStandard>
       <ConformanceMode>true</ConformanceMode>
       <ExceptionHandling>Sync</ExceptionHandling>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -51,7 +51,9 @@
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemGroup>
+    <ClCompile Include="Concurrency\ThreadPool.cpp" />
     <ClCompile Include="Expressions\Inequalities\Inequality.cpp" />
+    <ClCompile Include="Expressions\Parsing\LinearAnalyzer.cpp" />
     <ClCompile Include="Services\Meshing\ImplicitSurfaceBuilder.cpp" />
     <ClCompile Include="Expressions\Inequalities\InequalityParser.cpp" />
     <ClCompile Include="Expressions\Inequalities\InequalityRegion.cpp" />
@@ -82,7 +84,10 @@
     <ClCompile Include="Services\Measurements\VolumeCalculator.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Concurrency\ParallelAlgorithms.h" />
+    <ClInclude Include="Concurrency\ThreadPool.h" />
     <ClInclude Include="Expressions\Inequalities\Inequality.h" />
+    <ClInclude Include="Expressions\Parsing\LinearAnalyzer.h" />
     <ClInclude Include="Services\Meshing\ImplicitSurfaceBuilder.h" />
     <ClInclude Include="Expressions\Inequalities\InequalityParser.h" />
     <ClInclude Include="Expressions\Inequalities\InequalityRegion.h" />
