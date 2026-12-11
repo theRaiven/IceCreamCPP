@@ -35,5 +35,13 @@ namespace IceCream::App::Views::Graphics
 
 		// Чем больше значение, тем сильнее свет сосредоточен у оси.
 		float SpotExponent = 8.0f;
+
+		// Независимый прожектор, закреплённый на камере.
+		bool FlashlightEnabled = false;
+
+		// Отдельная мощность фонарика, ширина конуса и дальность в единицах сцены.
+		float FlashlightIntensity = 0.45f;
+		float FlashlightAngle = 30.0f;
+		float FlashlightRange = 15.0f;
 	};
 }

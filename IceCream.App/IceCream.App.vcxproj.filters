@@ -52,6 +52,14 @@
     </ClCompile>
     <ClCompile Include="Views\ParametersPanel\ParametersPanel.Lighting.cpp" />
     <ClCompile Include="Views\ParametersPanel\ParametersPanel.Storage.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Appearance.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Bounds.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Common.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.HeightField.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.ImplicitSurface.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.InequalityBody.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Integrals.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Section.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ViewModels\AppearanceSettings.h">
@@ -94,6 +102,7 @@
     <ClInclude Include="Views\Graphics\OrbitCamera\SectionCamera.h" />
     <ClInclude Include="Views\Graphics\Render\MeshNormals.h" />
     <ClInclude Include="Resource.h" />
+    <ClInclude Include="ViewModels\MainViewModel.Detail.h" />
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="IceCream.App.manifest" />

@@ -81,7 +81,7 @@ namespace IceCream::App::Views
         content_ = CreateWindowExW(WS_EX_CONTROLPARENT, cls.lpszClassName, L"Блоки параметров",
             WS_CHILD | WS_VSCROLL | WS_CLIPCHILDREN, 0, 0, 1, 1, panel_, nullptr,
             cls.hInstance, this);
-        constexpr std::array<const wchar_t*, PageCount> captions{L"Функции", L"Сечение", L"Свет", L"Вид", L"Помощь"};
+        constexpr std::array<const wchar_t*, PageCount> captions{ L"Функции", L"Сечение", L"Свет", L"Вид", L"Помощь" };
         for (int i = 0; i < PageCount; ++i)
         {
             HWND b = CreateWindowW(L"BUTTON", captions[i],
@@ -106,6 +106,17 @@ namespace IceCream::App::Views
         for (int i = 0; i < 11; ++i)
             Make(L"EDIT", L"", 310 + i, WS_TABSTOP | ES_AUTOHSCROLL);
         Make(L"BUTTON", L"Применить свет", 330, WS_TABSTOP);
+        Make(L"BUTTON", L"Фонарик камеры", 331, WS_TABSTOP | BS_AUTOCHECKBOX);
+        Make(L"BUTTON", L"+ Настройки фонарика", 332, WS_TABSTOP);
+        for (int i = 0; i < 3; ++i)
+        {
+            Make(TRACKBAR_CLASSW, L"", 333 + i, WS_TABSTOP | TBS_HORZ | TBS_NOTICKS);
+            Make(L"STATIC", L"", 336 + i, SS_LEFT);
+        }
+        SendMessageW(Control(333), TBM_SETRANGE, TRUE, MAKELPARAM(0, 200));
+        SendMessageW(Control(334), TBM_SETRANGE, TRUE, MAKELPARAM(10, 70));
+        SendMessageW(Control(335), TBM_SETRANGE, TRUE, MAKELPARAM(2, 60));
+        Make(L"BUTTON", L"Сбросить настройки фонарика", 339, WS_TABSTOP);
         Make(L"COMBOBOX", L"", 400, WS_TABSTOP | CBS_DROPDOWNLIST);
         for (auto s : { L"Тёмная тема", L"Светлая тема" })
             SendMessageW(Control(400), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
@@ -268,7 +279,7 @@ namespace IceCream::App::Views
         const int margin = Pixels(8), gap = Pixels(4);
         const int space = std::max(0, tabsWidth - 2 * margin + gap);
         // Reserve more space for the longer captions, including on the narrow drawer.
-        constexpr std::array<int, PageCount + 1> tabEdges{0, 23, 45, 61, 76, 100};
+        constexpr std::array<int, PageCount + 1> tabEdges{ 0, 23, 45, 61, 76, 100 };
         for (int i = 0; i < PageCount; ++i)
         {
             const int left = margin + space * tabEdges[i] / tabEdges.back();
@@ -355,6 +366,11 @@ namespace IceCream::App::Views
         }
         const auto& l = model_->Lighting();
         SendMessageW(Control(300), CB_SETCURSEL, static_cast<int>(l.Type), 0);
+        SendMessageW(Control(331), BM_SETCHECK, l.FlashlightEnabled ? BST_CHECKED : BST_UNCHECKED, 0);
+        SendMessageW(Control(333), TBM_SETPOS, TRUE, static_cast<LPARAM>(std::lround(l.FlashlightIntensity * 100)));
+        SendMessageW(Control(334), TBM_SETPOS, TRUE, static_cast<LPARAM>(std::lround(l.FlashlightAngle)));
+        SendMessageW(Control(335), TBM_SETPOS, TRUE, static_cast<LPARAM>(std::lround(l.FlashlightRange)));
+        RefreshFlashlightLabels();
         const float lv[] = { l.AmbientIntensity, l.EmissionIntensity, l.LightIntensity, l.Position.x,
                             l.Position.y,       l.Position.z,        l.Direction.x,    l.Direction.y,
                             l.Direction.z,      l.SpotAngle,         l.SpotExponent };
@@ -365,7 +381,7 @@ namespace IceCream::App::Views
     }
     void ParametersPanel::RefreshSectionRanges()
     {
-        std::array<double, 3> extent{ {0,0,0} };
+        std::array<double, 3> extent{ { 0,0,0 } };
         auto rotation = model_->SurfaceRotation();
         for (const auto& p : model_->Body().Mesh().Vertices())
         {
@@ -425,6 +441,16 @@ namespace IceCream::App::Views
             SetText(20002, text);
         }
     }
+    void ParametersPanel::RefreshFlashlightLabels()
+    {
+        wchar_t label[80];
+        swprintf_s(label, L"Яркость: %d%%", static_cast<int>(SendMessageW(Control(333), TBM_GETPOS, 0, 0)));
+        SetText(336, label);
+        swprintf_s(label, L"Угол луча: %d°", static_cast<int>(SendMessageW(Control(334), TBM_GETPOS, 0, 0)));
+        SetText(337, label);
+        swprintf_s(label, L"Дальность: %d ед.", static_cast<int>(SendMessageW(Control(335), TBM_GETPOS, 0, 0)));
+        SetText(338, label);
+    }
     void ParametersPanel::QueueSlider(int id, bool finish)
     {
         if (syncing_)
@@ -470,6 +496,11 @@ namespace IceCream::App::Views
             pendingHintSize_ = value;
         else if (id == 403)
             pendingCoordinateSize_ = value;
+        else if (id >= 333 && id <= 335)
+        {
+            pendingFlashlight_[id - 333] = value;
+            RefreshFlashlightLabels();
+        }
         else
             return;
         if (finish)
@@ -513,6 +544,16 @@ namespace IceCream::App::Views
             {
                 SetError(L"Не удалось вычислить сечение на границе. Немного сдвиньте плоскость.");
             }
+        }
+        if (pendingFlashlight_[0] || pendingFlashlight_[1] || pendingFlashlight_[2])
+        {
+            auto light = model_->Lighting();
+            if (pendingFlashlight_[0]) light.FlashlightIntensity = *pendingFlashlight_[0] / 100.0f;
+            if (pendingFlashlight_[1]) light.FlashlightAngle = static_cast<float>(*pendingFlashlight_[1]);
+            if (pendingFlashlight_[2]) light.FlashlightRange = static_cast<float>(*pendingFlashlight_[2]);
+            pendingFlashlight_ = {};
+            model_->SetLighting(light);
+            changed = true;
         }
         if (pendingHintSize_ || pendingCoordinateSize_)
         {
@@ -580,21 +621,21 @@ namespace IceCream::App::Views
     {
         auto& self = *reinterpret_cast<ParametersPanel*>(data);
         auto paint = [&](HDC dc)
-        {
-            RECT bounds{}, channel{}, thumb{};
-            GetClientRect(window, &bounds);
-            SendMessageW(window, TBM_GETCHANNELRECT, 0, reinterpret_cast<LPARAM>(&channel));
-            SendMessageW(window, TBM_GETTHUMBRECT, 0, reinterpret_cast<LPARAM>(&thumb));
-            FillRect(dc, &bounds, self.background_);
-            const auto& appearance = self.model_->Appearance();
-            const auto brush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
-            SetDCBrushColor(dc, Color(appearance.Color(ColorRole::Grid)));
-            FillRect(dc, &channel, brush);
-            SetDCBrushColor(dc, Color(appearance.Color(ColorRole::Slider)));
-            FillRect(dc, &thumb, brush);
-            if (GetFocus() == window && !(SendMessageW(window, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
-                DrawFocusRect(dc, &bounds);
-        };
+            {
+                RECT bounds{}, channel{}, thumb{};
+                GetClientRect(window, &bounds);
+                SendMessageW(window, TBM_GETCHANNELRECT, 0, reinterpret_cast<LPARAM>(&channel));
+                SendMessageW(window, TBM_GETTHUMBRECT, 0, reinterpret_cast<LPARAM>(&thumb));
+                FillRect(dc, &bounds, self.background_);
+                const auto& appearance = self.model_->Appearance();
+                const auto brush = static_cast<HBRUSH>(GetStockObject(DC_BRUSH));
+                SetDCBrushColor(dc, Color(appearance.Color(ColorRole::Grid)));
+                FillRect(dc, &channel, brush);
+                SetDCBrushColor(dc, Color(appearance.Color(ColorRole::Slider)));
+                FillRect(dc, &thumb, brush);
+                if (GetFocus() == window && !(SendMessageW(window, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
+                    DrawFocusRect(dc, &bounds);
+            };
         if (msg == WM_ERASEBKGND)
             return 1;
         if (msg == WM_PRINTCLIENT)
@@ -681,7 +722,7 @@ namespace IceCream::App::Views
             }
             if (msg == WM_MOUSEWHEEL)
             {
-                const POINT point{static_cast<short>(LOWORD(l)), static_cast<short>(HIWORD(l))};
+                const POINT point{ static_cast<short>(LOWORD(l)), static_cast<short>(HIWORD(l)) };
                 const HWND hovered = WindowFromPoint(point);
                 if (hovered == self->parent_)
                     return DefWindowProcW(window, msg, w, l);
@@ -713,7 +754,7 @@ namespace IceCream::App::Views
                 {
                     size_t part = (d->CtlID - 1000) / 32;
                     auto color =
-                        part < self->drafts_.size() ? self->drafts_[part].Color : std::array<float, 4>{ {1, 1, 1, 1} };
+                        part < self->drafts_.size() ? self->drafts_[part].Color : std::array<float, 4>{ { 1, 1, 1, 1 } };
                     c = { color[0], color[1], color[2], color[3] };
                 }
                 else

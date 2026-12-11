@@ -2,9 +2,11 @@
 #include "MainViewModel.Detail.h"
 
 #include "../../IceCream.Core/Services/Measurements/VolumeCalculator.h"
+#include "../../IceCream.Core/Services/Meshing/MeshClipper.h"
 #include "../../IceCream.Core/Services/Sections/MeshSectionCalculator.h"
 #include "../../IceCream.Core/Expressions/Inequalities/InequalityParser.h"
 #include "../../IceCream.Core/Expressions/Inequalities/InequalityRegion.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -46,7 +48,21 @@ namespace IceCream::App::ViewModels
 			}
 			guideBounds = std::make_pair(low, high);
 		}
-		if (!normalized.empty() && VolumeCalculator().TryCalculate(mesh))
+
+		if (!normalized.empty())
+		{
+			auto region = Core::Inequalities::InequalityRegion(Core::Inequalities::InequalityParser::Parse(normalized));
+
+			auto clipped = MeshClipper().TryClipClosedPlanar(mesh, region);
+
+			if (clipped)
+			{
+				mesh = std::move(*clipped);
+				alreadyClipped = true;
+			}
+		}
+
+		if (!alreadyClipped && !normalized.empty() && VolumeCalculator().TryCalculate(mesh))
 		{
 			// Знак неявного уравнения является произвольным (F=0 и -F=0).
 			// Для замкнутой поверхности углы прямоугольника должны находиться на внешней стороне.
@@ -79,6 +95,39 @@ namespace IceCream::App::ViewModels
 				{
 					throw std::invalid_argument("Поверхность пуста. Проверьте уравнение, границы и ограничения.");
 				}
+				alreadyClipped = true;
+			}
+		}
+		else if (!alreadyClipped && !normalized.empty())
+		{
+			auto region = Core::Inequalities::InequalityRegion(Core::Inequalities::InequalityParser::Parse(normalized));
+
+			auto buildCandidate = [&](double sign)
+								  {
+									  return ImplicitSurfaceBuilder().Build
+									  (
+										  [&](double x, double y, double z)
+										  {
+											  return std::max(sign * expression(x, y, z), region.Evaluate(x, y, z));
+										  },
+										  min, max, cellsX, cellsY, cellsZ
+									  );
+								  };
+			auto negativeMesh = buildCandidate(1.0);
+			auto positiveMesh = buildCandidate(-1.0);
+
+			auto negativeVolume = VolumeCalculator().TryCalculate(negativeMesh);
+			auto positiveVolume = VolumeCalculator().TryCalculate(positiveMesh);
+
+			bool negativeClosed = negativeVolume && *negativeVolume > 0.0;
+			bool positiveClosed = positiveVolume && *positiveVolume > 0.0;
+
+			if (negativeClosed != positiveClosed)
+			{
+				mesh = negativeClosed
+					? std::move(negativeMesh)
+					: std::move(positiveMesh);
+
 				alreadyClipped = true;
 			}
 		}

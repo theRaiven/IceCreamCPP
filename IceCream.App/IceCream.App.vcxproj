@@ -79,7 +79,15 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemGroup>
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Appearance.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Bounds.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Common.cpp" />
     <ClCompile Include="ViewModels\MainViewModel.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.HeightField.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.ImplicitSurface.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.InequalityBody.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Integrals.cpp" />
+    <ClCompile Include="ViewModels\MainViewModel.Section.cpp" />
     <ClCompile Include="Views\Graphics\Render\LineRenderer.cpp" />
     <ClCompile Include="Views\Graphics\Render\MeshRenderer.cpp" />
     <ClCompile Include="Views\Graphics\OrbitCamera\OrbitCamera.cpp" />
@@ -97,6 +105,7 @@
   <ItemGroup>
     <ClInclude Include="Resource.h" />
     <ClInclude Include="ViewModels\AppearanceSettings.h" />
+    <ClInclude Include="ViewModels\MainViewModel.Detail.h" />
     <ClInclude Include="ViewModels\MainViewModel.h" />
     <ClInclude Include="Views\Graphics\OrbitCamera\LightingSettings.h" />
     <ClInclude Include="Views\Graphics\Render\LineRenderer.h" />
@@ -120,7 +129,6 @@
     <None Include="Views\Shaders\Mesh.frag" />
     <None Include="Views\Shaders\Mesh.vert" />
   </ItemGroup>
-
   <ItemGroup>
     <Image Include="Resources\IceCream.ico" />
   </ItemGroup>

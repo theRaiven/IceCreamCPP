@@ -22,7 +22,7 @@ namespace IceCream::App::Views
         ViewModels::MainViewModel* model_ = nullptr;
         std::function<void()> changed_;
         std::function<void()> resetSectionView_;
-        std::array<int, 3> sectionSliderRanges_{ {200,200,200} };
+        std::array<int, 3> sectionSliderRanges_{ { 200,200,200 } };
         void RefreshSectionRanges();
         HWND parent_ = nullptr, panel_ = nullptr, content_ = nullptr;
         HFONT font_ = nullptr, hintFont_ = nullptr, tabFont_ = nullptr;
@@ -31,7 +31,7 @@ namespace IceCream::App::Views
         std::vector<HWND> comboBoxes_;
         bool syncing_ = false, panelOpen_ = false;
         int geometryMode_ = 0; // 0: интегралы, 1: неявная поверхность, 2: тело по неравенствам
-        bool constraintsOpen_ = false;
+        bool constraintsOpen_ = false, flashlightSettingsOpen_ = false;
         enum Page { FunctionsPage, SectionPage, LightingPage, AppearancePage, HelpPage, PageCount };
         static constexpr int FirstTabId = 10;
         Page activePage_ = FunctionsPage;
@@ -55,11 +55,13 @@ namespace IceCream::App::Views
         bool viewportOpen_ = false;
         int fontSize_ = 0, hintFontSize_ = 0, tabFontSize_ = 0;
         std::array<std::optional<double>, 6> pendingSection_{};
+        std::array<std::optional<int>, 3> pendingFlashlight_{};
         std::optional<int> pendingHintSize_, pendingCoordinateSize_;
         bool sliderTimer_ = false;
         void QueueSlider(int id, bool finish);
         void FlushSliders();
         void RefreshTextSizes();
+        void RefreshFlashlightLabels();
         void FitDropDown(HWND combo);
         void SetText(int id, const wchar_t* value);
         void Layout();

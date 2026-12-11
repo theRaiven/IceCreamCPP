@@ -21,7 +21,7 @@ namespace IceCream::App::Views
         HDC dc = GetDC(content_);
         auto wrappedHeight = [&](const wchar_t* value, int width, HFONT font) {
             HGDIOBJ old = SelectObject(dc, font);
-            RECT measure{0, 0, Pixels(width), 0};
+            RECT measure{ 0, 0, Pixels(width), 0 };
             DrawTextW(dc, value, -1, &measure, DT_CALCRECT | DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL);
             SelectObject(dc, old);
             return (Logical(measure.bottom) * DefaultSize + rowSize - 1) / rowSize + 4;
@@ -65,7 +65,7 @@ namespace IceCream::App::Views
                 wrappedText(title);
                 wrappedText(body);
                 y += 12;
-            };
+                };
             topic(L"1. Первое построение",
                 L"Откройте «Функции», выберите режим, заполните поля и нажмите «Построить». "
                 L"Если ввод не принят, сообщение появится под кнопками, а предыдущая фигура останется на сцене. "
@@ -96,7 +96,7 @@ namespace IceCream::App::Views
             topic(L"6. Сохранение и оформление",
                 L"Во вкладке «Функции» нажмите «Сохранить», чтобы записать параметры фигуры в файл .icefig. "
                 L"Кнопка «Открыть» загружает файл и сразу строит фигуру. "
-                L"Во вкладке «Свет» настраивается освещение, во вкладке «Вид» — тема, цвета, размер текста и координат.");
+                L"Во вкладке «Свет» настраивается освещение и включается фонарик камеры, во вкладке «Вид» — тема, цвета, размер текста и координат.");
         }
         else if (activePage_ != AppearancePage)
         {
@@ -273,6 +273,23 @@ namespace IceCream::App::Views
             {
                 place(300, 20, y, right - 20, 150);
                 y += 44;
+                place(331, 20, y, right - 20, 30);
+                y += 38;
+                SetText(332, flashlightSettingsOpen_ ? L"− Настройки фонарика" : L"+ Настройки фонарика");
+                place(332, 20, y, right - 20, 30);
+                y += 40;
+                if (flashlightSettingsOpen_)
+                {
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        place(336 + i, 20, y, right - 20, 26);
+                        y += 25;
+                        place(333 + i, 20, y, right - 20, 28);
+                        y += 40;
+                    }
+                    place(339, 20, y, right - 20, 30);
+                    y += 44;
+                }
                 const wchar_t* names[] = { L"Фоновый свет", L"Самосвечение", L"Сила источника",
                                           L"Положение X",           L"Положение Y",          L"Положение Z",
                                           L"Направление X",         L"Направление Y",        L"Направление Z",
@@ -364,7 +381,7 @@ namespace IceCream::App::Views
             if (target == desired.end())
             {
                 if (visible)
-                    moves.push_back({ child, {}, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE });
+                    moves.push_back({ child,{}, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE });
                 continue;
             }
             auto previous = positions_.find(child);
@@ -421,8 +438,8 @@ namespace IceCream::App::Views
                     high[axis] = Number(906 + 3 * axis);
                     if (low[axis] >= high[axis]) throw std::invalid_argument("Граница «От» должна быть меньше «До» по каждой оси.");
                     double count = Number(907 + 3 * axis);
-                    if (count < 2 || count > 128 || count != std::floor(count))
-                        throw std::invalid_argument("Ячейки: целые числа от 2 до 128 по каждой оси.");
+                    if (count < 2 || count > 1000 || count != std::floor(count))
+                        throw std::invalid_argument("Ячейки: целые числа от 2 до 1000 по каждой оси.");
                     cells[axis] = static_cast<int>(count);
                 }
                 if (geometryMode_ == 1)
@@ -640,9 +657,35 @@ namespace IceCream::App::Views
             Layout();
             return;
         }
-        if (id == 330)
+        if (id == 330 && notification == BN_CLICKED)
         {
             ApplyLighting();
+            return;
+        }
+        if (id == 332 && notification == BN_CLICKED)
+        {
+            flashlightSettingsOpen_ = !flashlightSettingsOpen_;
+            Layout();
+            return;
+        }
+        if (id == 339 && notification == BN_CLICKED)
+        {
+            pendingFlashlight_ = {};
+            auto light = model_->Lighting();
+            light.FlashlightIntensity = 0.45f;
+            light.FlashlightAngle = 30.0f;
+            light.FlashlightRange = 15.0f;
+            model_->SetLighting(light);
+            Sync();
+            Notify();
+            return;
+        }
+        if (id == 331 && notification == BN_CLICKED)
+        {
+            auto light = model_->Lighting();
+            light.FlashlightEnabled = SendMessageW(Control(331), BM_GETCHECK, 0, 0) == BST_CHECKED;
+            model_->SetLighting(light);
+            Notify();
             return;
         }
         if (id == 400 && notification == CBN_SELCHANGE)

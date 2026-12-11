@@ -93,9 +93,9 @@ namespace IceCream::App::Views
 
                 double cells = Number(907 + 3 * axis);
 
-                if (cells < 2 || cells > 128 || cells != floor(cells))
+                if (cells < 2 || cells > 1000 || cells != floor(cells))
                 {
-                    throw invalid_argument("Количество ячеек должно быть от 2 до 128");
+                    throw invalid_argument("Количество ячеек должно быть от 2 до 1000");
                 }
 
                 figure.Cells[axis] = static_cast<int>(cells);
@@ -193,8 +193,8 @@ namespace IceCream::App::Views
             if (figure.Type != FigureType::Explicit)
             {
                 for (int cells : figure.Cells)
-                    if (cells < 2 || cells > 128)
-                        throw runtime_error("Количество ячеек должно быть от 2 до 128");
+                    if (cells < 2 || cells > 1000)
+                        throw runtime_error("Количество ячеек должно быть от 2 до 1000");
             }
 
             wstring equation = FromUtf8Figure(figure.Equation);
