@@ -1,4 +1,5 @@
 #include "MeshClipper.h"
+#include "../Measurements/VolumeCalculator.h"
 
 #include <algorithm>
 #include <array>
@@ -9,6 +10,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
 
 using namespace std;
 using namespace IceCream::Core::Geometry;
@@ -78,6 +80,11 @@ namespace IceCream::Core::Services
             Point3D center = { (a.X + b.X + c.X) / 3, (a.Y + b.Y + c.Y) / 3, (a.Z + b.Z + c.Z) / 3 };
             for (const Inequality& inequality : region.GetInequalities())
             {
+                if (inequality.Coefficients().has_value())
+                {
+                    continue;
+                }
+
                 array<double, 7> values = { Value(inequality, a), Value(inequality, b), Value(inequality, c), Value(inequality, ab), Value(inequality, bc), Value(inequality, ca), Value(inequality, center) };
                 bool inside = false, outside = false;
                 for (double v : values) { inside |= v <= 0.0; outside |= v > 0.0; }
@@ -138,25 +145,59 @@ namespace IceCream::Core::Services
         {
             if (values[a] == 0.0) return a;
             if (values[b] == 0.0) return b;
+
             Edge edge = MakeEdge(a, b);
             auto found = cache.find(edge);
+
             if (found != cache.end()) return found->second;
 
             int loIndex = edge.first, hiIndex = edge.second;
+
             const Point3D& p = vertices[loIndex];
             const Point3D& q = vertices[hiIndex];
-            double lo = 0.0, hi = 1.0;
-            bool startInside = values[loIndex] <= 0.0;
-            for (int i = 0; i < 35; ++i)
+
+            double t;
+
+            if (inequality.Coefficients().has_value())
             {
-                double middle = (lo + hi) * 0.5;
-                double midValue = Value(inequality, Lerp(p, q, middle));
-                if ((midValue <= 0.0) == startInside) lo = middle;
-                else hi = middle;
+                // Аналитическое пересечение ребра с плоскостью.
+                double first = values[loIndex];
+                double second = values[hiIndex];
+
+                double scale = max(abs(first), abs(second));
+
+                first /= scale;
+                second /= scale;
+
+                t = first / (first - second);
             }
+            else
+            {
+                // Численное пересечение с нелинейной поверхностью.
+                double lo = 0.0, hi = 1.0;
+                bool startInside = values[loIndex] <= 0.0;
+
+                for (int i = 0; i < 35; ++i)
+                {
+                    double middle = (lo + hi) * 0.5;
+                    double midValue = Value(inequality, Lerp(p, q, middle));
+
+                    if ((midValue <= 0.0) == startInside)
+                    {
+                        lo = middle;
+                    }
+                    else
+                    {
+                        hi = middle;
+                    }
+                }
+
+                t = (lo + hi) * 0.5;
+            }
+
             if (vertices.size() >= static_cast<size_t>(numeric_limits<int>::max())) throw length_error("Слишком много вершин");
             int index = static_cast<int>(vertices.size());
-            Point3D intersection = Lerp(p, q, (lo + hi) * 0.5);
+            Point3D intersection = Lerp(p, q, t);
             vertices.push_back(intersection);
             values.push_back(0.0);
             cache.emplace(edge, index);
@@ -183,14 +224,19 @@ namespace IceCream::Core::Services
             return result;
         }
 
-        TriangleMesh Pack(const vector<Point3D>& vertices, const vector<Face>& faces)
+        TriangleMesh Pack(const vector<Point3D>& vertices, const vector<Face>& faces, const vector<size_t>& smoothingGroups)
         {
+            vector<size_t> outputGroups;
             vector<Point3D> outputVertices;
             vector<int> outputIndices;
             vector<int> oldToNew(vertices.size(), -1);
             outputIndices.reserve(faces.size() * 3);
             for (const Face& face : faces)
             {
+                if (!smoothingGroups.empty())
+                {
+                    outputGroups.push_back(smoothingGroups[face.Source]);
+                }
                 for (int id : face.Indices)
                 {
                     if (oldToNew[id] < 0)
@@ -202,7 +248,79 @@ namespace IceCream::Core::Services
                     outputIndices.push_back(oldToNew[id]);
                 }
             }
-            return TriangleMesh(move(outputVertices), move(outputIndices));
+            return TriangleMesh(move(outputVertices), move(outputIndices), move(outputGroups));
+        }
+
+        optional<vector<int>> TryGetBoundary(const TriangleMesh& mesh)
+        {
+            struct BoundaryEdge
+            {
+                int Count = 0;
+                int Direction = 0;
+            };
+
+			map<Edge, BoundaryEdge> edges;
+			const auto& indices = mesh.Indices();
+
+            // Подсчитываем количество вхождений каждого ребра.
+			for (size_t i = 0; i < indices.size(); i += 3)
+			{
+                for (int j = 0; j < 3; j++)
+                {
+                    int a = indices[i + j], b = indices[i + (j + 1) % 3];
+
+                    if (a == b) return nullopt;
+
+                    auto& edge = edges[MakeEdge(a, b)];
+
+					edge.Count++;
+					edge.Direction += (a < b) ? 1 : -1;
+                }
+			}
+            // Определяем последовательность граничных вершин.
+            map<int, int> next;
+
+            for (const auto& [key, edge] : edges)
+            {
+                if (edge.Count == 2 && edge.Direction == 0) continue;
+
+                if (edge.Count != 1) return nullopt;
+
+                int a = edge.Direction > 0 ? key.second : key.first;
+                int b = edge.Direction > 0 ? key.first : key.second;
+
+                if (!next.emplace(a, b).second) return nullopt;
+            }
+            if (next.size() < 3)
+            {
+                return nullopt;
+            }
+            // Собираем замкнутый контур.
+            vector<int> contour;
+
+			int start = next.begin()->first;
+			int current = start;
+
+            do
+            {
+                auto it = next.find(current);
+
+                if (it == next.end() || contour.size() >= next.size())
+                {
+                    return nullopt;
+                }
+
+                contour.push_back(current);
+                current = it->second;
+
+            } while (current != start);
+
+            if (contour.size() != next.size())
+            {
+                return nullopt;
+            }
+
+            return contour;
         }
     }
 
@@ -252,13 +370,208 @@ namespace IceCream::Core::Services
             faces.swap(next);
             if (faces.empty()) break;
         }
-        auto result = Pack(vertices, faces);
+        auto result = Pack(vertices, faces, mesh.SmoothingGroups());
         if (sourceTriangles)
         {
             sourceTriangles->clear();
             sourceTriangles->reserve(faces.size());
             for (const auto& face : faces) sourceTriangles->push_back(face.Source);
         }
+        return result;
+    }
+    
+    optional<TriangleMesh> MeshClipper::TryCapPlanarBoundary(const TriangleMesh& mesh, const Inequality& inequality) const
+    {
+		const auto& coefficients = inequality.Coefficients(); // A, B, C, D
+
+        if (!coefficients) // не плоскость
+        {
+            return nullopt;
+        }
+
+        auto contour = TryGetBoundary(mesh); // взяли контур
+
+		if (!contour)                        // не замкнутый контур
+        {
+            return nullopt;
+        }
+
+		const auto& vertices = mesh.Vertices(); // получили все вершины контура
+
+		Vector3D normal{                        // завели нормаль плоскости
+            coefficients->A,
+            coefficients->B,
+            coefficients->C
+        };
+
+		double length = normal.Length();        // длина нормали
+
+        if (!isfinite(length) || length == 0.0)
+        {
+            return nullopt;
+        }
+
+        normal = normal / length;
+
+		double d = coefficients->D / length;    // смещение плоскости от начала координат
+
+        if (!isfinite(d))
+        {
+            return nullopt;
+        }
+
+        Point3D center;
+
+        // Проверяем принадлежность контура плоскости и вычисляем его центр.
+        for (int index : *contour)
+        {
+            const auto& p = vertices[index];
+
+			double scale = max({ 1.0, abs(p.X), abs(p.Y), abs(p.Z), abs(d) }); // масштабируем, чтобы избежать ошибок с плавающей точкой
+
+			double distance = normal.Dot(p - Point3D::Origin()) + d; // дистанция от точки до плоскости
+
+            if (!isfinite(distance) || abs(distance) > 1e-10 * scale)
+            {
+                return nullopt;
+            }
+
+            center.X += p.X / contour->size();
+            center.Y += p.Y / contour->size();
+            center.Z += p.Z / contour->size();
+        }
+
+        // Проверяем ориентацию и выпуклость контура.
+        double direction = 0.0;
+        double angleSum = 0.0;
+
+        for (size_t i = 0; i < contour->size(); i++)
+        {
+            const auto& a = vertices[(*contour)[i]];
+            const auto& b = vertices[(*contour)[(i + 1) % contour->size()]];
+
+            auto u = a - center;
+            auto v = b - center;
+
+            if (u.Length() == 0.0 || v.Length() == 0.0)
+            {
+                return nullopt;
+            }
+
+            u = u.Normalized();
+            v = v.Normalized();
+
+            double cross = normal.Dot(u.Cross(v));
+
+            if (i == 0)
+            {
+                direction = cross > 0.0 ? 1.0 : -1.0;
+            }
+
+            if (cross * direction <= 0.0)
+            {
+                return nullopt;
+            }
+
+            angleSum += atan2(cross, u.Dot(v));
+        }
+
+        if (abs(abs(angleSum) - 2.0 * acos(-1.0)) > 1e-8)
+        {
+            return nullopt;
+        }
+
+        // Проверяем ограничения размера сетки.
+        if (mesh.TriangleCount() + contour->size() > MeshClipperOptions{}.maxTriangles ||
+            vertices.size() >= static_cast<size_t>(numeric_limits<int>::max()))
+        {
+            return nullopt;
+        }
+
+        auto outputVertices = vertices;
+        auto outputIndices = mesh.Indices();
+
+        auto smoothingGroups = mesh.SmoothingGroups();
+
+        if (smoothingGroups.empty())
+        {
+            smoothingGroups.resize(mesh.TriangleCount(), 0);
+        }
+
+        size_t capGroup = *max_element(smoothingGroups.begin(), smoothingGroups.end()) + 1;
+
+        int centerIndex = static_cast<int>(outputVertices.size());
+        outputVertices.push_back(center);
+
+        // Триангулируем крышку методом веера.
+        for (size_t i = 0; i < contour->size(); i++)
+        {
+            int a = (*contour)[i];
+            int b = (*contour)[(i + 1) % contour->size()];
+
+            outputIndices.insert(outputIndices.end(), {
+                a, b, centerIndex
+            });
+            
+            smoothingGroups.push_back(capGroup);
+        }
+
+        return TriangleMesh(move(outputVertices),
+            move(outputIndices), move(smoothingGroups));
+    }
+
+    optional<TriangleMesh> MeshClipper::TryClipClosedPlanar(const TriangleMesh& mesh, const InequalityRegion& region) const
+    {
+        // Все ограничения должны быть плоскими.
+        for (const auto& inequality : region.GetInequalities())
+        {
+            if (!inequality.Coefficients())
+            {
+                return nullopt;
+            }
+        }
+
+        VolumeCalculator calculator;
+        TriangleMesh result = mesh;
+
+        try
+        {
+            for (const auto& inequality : region.GetInequalities())
+            {
+                auto clipped = Clip(result, InequalityRegion({ inequality }));
+
+                if (clipped.TriangleCount() == 0)
+                {
+                    return nullopt;
+                }
+
+                // Если отверстие не образовалось, крышка не нужна.
+                if (calculator.TryCalculate(clipped))
+                {
+                    result = move(clipped);
+                    continue;
+                }
+
+                auto closed = TryCapPlanarBoundary(clipped, inequality);
+
+                if (!closed || !calculator.TryCalculate(*closed))
+                {
+                    return nullopt;
+                }
+
+                result = move(*closed);
+            }
+        }
+        catch (const length_error&)
+        {
+            return nullopt;
+        }
+
+        if (!calculator.TryCalculate(result))
+        {
+            return nullopt;
+        }
+
         return result;
     }
 }

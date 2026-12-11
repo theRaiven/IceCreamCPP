@@ -69,6 +69,13 @@ uniform vec3 uLightDirection;
 uniform float uSpotAngle;
 uniform float uSpotExponent;
 
+uniform int uFlashlightEnabled;
+uniform vec3 uFlashlightPosition;
+uniform vec3 uFlashlightDirection;
+uniform float uFlashlightIntensity;
+uniform float uFlashlightAngle;
+uniform float uFlashlightRange;
+
 out vec4 FragColor;
 
 float ShadowVisibility(	vec3 objectPosition, vec3 normal, vec3 lightDirection)
@@ -166,6 +173,22 @@ void main()
 	// Освещённость зависит от угла между нормалью и направлением к свету.
 	float diffuse = max(dot(normal, lightDirection), 0.0);
 	float brightness = uAmbientIntensity + uLightIntensity * diffuse * lightFactor;
+
+	if (uFlashlightEnabled == 1)
+	{
+		// Фонарик в координатах фигуры, как и остальные источники.
+		vec3 toFlashlight = uFlashlightPosition - ObjectPosition;
+		float distanceToFlashlight = length(toFlashlight);
+		vec3 directionToFlashlight = toFlashlight / max(distanceToFlashlight, 0.000001);
+		float angleCos = dot(-directionToFlashlight, uFlashlightDirection);
+		float outerAngle = radians(clamp(uFlashlightAngle, 10.0, 70.0));
+		float innerAngle = outerAngle * 0.70;
+		float cone = smoothstep(cos(outerAngle), cos(innerAngle), angleCos);
+		float normalizedDistance = distanceToFlashlight / max(uFlashlightRange, 0.001);
+		float distanceFade = 1.0 - smoothstep(0.7, 1.0, normalizedDistance);
+		float attenuation = distanceFade / (1.0 + 4.0 * normalizedDistance * normalizedDistance);
+		brightness += uFlashlightIntensity * max(dot(normal, directionToFlashlight), 0.0) * cone * attenuation;
+	}
 
 	vec4 material;
 

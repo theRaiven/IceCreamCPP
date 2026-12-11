@@ -15,6 +15,7 @@ namespace IceCream::Core::Geometry
 	private:
 		std::vector<Point3D> vertices_;
 		std::vector<int> indices_;
+		std::vector<size_t> smoothingGroups_;
 
 	public:
 		const std::vector<Point3D>& Vertices() const
@@ -33,11 +34,19 @@ namespace IceCream::Core::Geometry
 		}
 
 		/// <summary>
+		/// Возвращает группы сглаживания треугольников.
+		/// </summary>
+		const std::vector<size_t>& SmoothingGroups() const
+		{
+			return smoothingGroups_;
+		}
+
+		/// <summary>
 		/// Инициализирует новый экземпляр класса TriangleMesh с заданными вершинами и индексами.
 		/// </summary>
 		/// <param name="vertices">Список вершин</param>
 		/// <param name="indices">Список индексов</param>
-		TriangleMesh(std::vector<Point3D> vertices, std::vector<int> indices);
+		TriangleMesh(std::vector<Point3D> vertices, std::vector<int> indices, std::vector<size_t> smoothingGroups = {});
 
 		/// <summary>
 		/// Возвращает треугольник по его индексу в списке треугольников.

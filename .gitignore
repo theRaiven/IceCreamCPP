@@ -6,3 +6,8 @@ obj/
 /x64/
 /dist
 /фигурки
+/vcpkg_installed/vcpkg
+/vcpkg_installed/x64-windows
+*.csv
+/IceCream.Benchmarks/x64/Release/IceCream.91e38bcc.tlog
+/IceCream.Benchmarks/x64/Release

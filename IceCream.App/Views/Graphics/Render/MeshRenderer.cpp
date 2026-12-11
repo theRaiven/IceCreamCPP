@@ -71,7 +71,9 @@ namespace IceCream::App::Views::Graphics
 
 		const auto& points = mesh.Vertices();
 		const auto& sourceIndices = mesh.Indices();
-		const auto cornerNormals = CalculateCornerNormals(mesh, colors);
+
+		double creaseAngle = mesh.SmoothingGroups().empty() ? 0.0 : 40.0;
+		const auto cornerNormals = CalculateCornerNormals(mesh, colors, creaseAngle);
 
 		if (sourceIndices.size() > static_cast<size_t>(std::numeric_limits<GLsizei>::max()))
 		{
@@ -150,6 +152,21 @@ namespace IceCream::App::Views::Graphics
 
 		glUniform1f(glGetUniformLocation(shaderProgram_, "uSpotAngle"), lighting.SpotAngle);
 		glUniform1f(glGetUniformLocation(shaderProgram_, "uSpotExponent"), lighting.SpotExponent);
+
+		glUniform1i(glGetUniformLocation(shaderProgram_, "uFlashlightEnabled"), lighting.FlashlightEnabled ? 1 : 0);
+		glUniform1f(glGetUniformLocation(shaderProgram_, "uFlashlightIntensity"), lighting.FlashlightIntensity);
+		glUniform1f(glGetUniformLocation(shaderProgram_, "uFlashlightAngle"), lighting.FlashlightAngle);
+		glUniform1f(glGetUniformLocation(shaderProgram_, "uFlashlightRange"), lighting.FlashlightRange);
+		if (lighting.FlashlightEnabled)
+		{
+			// Камера находится в начале координат вида и смотрит вдоль -Z.
+			// В шейдере нормали и координаты источников заданы в системе фигуры.
+			const glm::mat4 viewToObject = glm::inverse(view * model);
+			const glm::vec3 position = glm::vec3(viewToObject * glm::vec4(0, 0, 0, 1));
+			const glm::vec3 direction = glm::normalize(glm::vec3(viewToObject * glm::vec4(0, 0, -1, 0)));
+			glUniform3fv(glGetUniformLocation(shaderProgram_, "uFlashlightPosition"), 1, glm::value_ptr(position));
+			glUniform3fv(glGetUniformLocation(shaderProgram_, "uFlashlightDirection"), 1, glm::value_ptr(direction));
+		}
 
 		bool useShadow = lighting.Type == LightType::Spot && glm::length(lighting.Direction) >= 0.000001f;
 

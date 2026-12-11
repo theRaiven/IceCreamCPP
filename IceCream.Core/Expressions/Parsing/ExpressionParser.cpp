@@ -17,6 +17,10 @@ namespace IceCream::Core::Expressions
         class Parser
         {
         private:
+
+            bool linearAnalysis = false;
+            size_t coordinateCount = 0;
+
             const string& text;
             const ExpressionParser::Constants& constants;
 
@@ -57,6 +61,10 @@ namespace IceCream::Core::Expressions
                 if (position >= text.size() || (text[position] != '<' && text[position] != '>'))
                 {
                     return left;
+                }
+                if (linearAnalysis)
+                {
+                    Error("Сравнения не поддерживаются при анализе плоскости");
                 }
 
                 char operation = text[position++];
@@ -130,12 +138,29 @@ namespace IceCream::Core::Expressions
                     }
                     else if (Take('/'))
                     {
+                        size_t previousCount = coordinateCount;
+
                         auto right = Unary();
 
-                        left = [left, right](double x, double y, double z)
+                        if (linearAnalysis)
                         {
-                            return left(x, y, z) / right(x, y, z);
-                        };
+                            if (coordinateCount != previousCount)
+                            {
+                                Error("Делитель зависит от координат");
+                            }
+
+                            double divisor = right(0.0, 0.0, 0.0);
+
+                            if (!isfinite(divisor) || divisor == 0.0)
+                            {
+                                Error("Недопустимый делитель");
+                            }
+                        }
+
+                        left = [left, right](double x, double y, double z)
+                            {
+                                return left(x, y, z) / right(x, y, z);
+                            };
                     }
                     else
                     {
@@ -175,12 +200,17 @@ namespace IceCream::Core::Expressions
 
                     if (Take('^'))
                     {
+                        if (linearAnalysis)
+                        {
+                            Error("Степени не поддерживаются при анализе плоскости");
+                        }
+
                         auto exponent = Unary();
 
                         result = [result, exponent](double x, double y, double z)
-                        {
-                            return std::pow(result(x, y, z), exponent(x, y, z));
-                        };
+                            {
+                                return std::pow(result(x, y, z), exponent(x, y, z));
+                            };
                     }
                 }
                 --depth;
@@ -188,6 +218,7 @@ namespace IceCream::Core::Expressions
             }
             CompiledExpression Atom()
             {
+               
                 // Выражение в скобках
                 if (Take('('))
                 {
@@ -208,13 +239,14 @@ namespace IceCream::Core::Expressions
                 char current = text[position];
 
                 // Число
+
                 if (std::isdigit(static_cast<unsigned char>(current)) || current == '.')
                 {
                     char* end = nullptr;
                     const char* begin = text.c_str() + position;
 
                     double value = std::strtod(begin, &end);
-
+                    
                     if (end == begin || !std::isfinite(value))
                     {
                         Error("Invalid number");
@@ -240,10 +272,18 @@ namespace IceCream::Core::Expressions
                     Error("Unexpected character");
                 }
 
+                
                 // Декартовы координаты
-                if (name == "x") return [](double x, double, double) { return x; };
-                if (name == "y") return [](double, double y, double) { return y; };
-                if (name == "z") return [](double, double, double z) { return z; };
+                if (name == "x") { coordinateCount++; return [](double x, double, double) { return x; };}
+
+                if (name == "y") { coordinateCount++; return [](double, double y, double) { return y; };}
+
+                if (name == "z") { coordinateCount++; return [](double, double, double z) { return z; };}
+
+                if (linearAnalysis && (name == "r" || name == "rho" || name == "phi" || name == "pfi" || name == "psi"))
+                {
+                    Error("Поддерживаются только декартовы координаты");
+                }
 
                 // Полярные и цилиндрические координаты
                 if (name == "r") return [](double x, double y, double) { return std::hypot(x, y); };
@@ -267,9 +307,19 @@ namespace IceCream::Core::Expressions
                 if (it != constants.end())
                 {
                     double value = it->second;
+
+                    if (linearAnalysis && !isfinite(value))
+                    {
+                        Error("Недопустимое значение константы");
+                    }
+
                     return [value](double, double, double) { return value; };
                 }
 
+                if (linearAnalysis)
+                {
+                    Error("Функции не поддерживаются при анализе плоскости");
+                }
                 // Проверяем открывающую скобку функции
                 if (!Take('('))
                 {
@@ -396,8 +446,8 @@ namespace IceCream::Core::Expressions
             }
 
         public:
-            Parser(const std::string& text, const ExpressionParser::Constants& constants)
-                : text(text), constants(constants) { }
+            Parser(const string& text, const ExpressionParser::Constants& constants, bool linearAnalysis = false)
+                : text(text), constants(constants), linearAnalysis(linearAnalysis) { }
 
             CompiledExpression Parse()
             {
@@ -452,5 +502,15 @@ namespace IceCream::Core::Expressions
             {
                 return left(x, y, z) - right(x, y, z);
             };
+    }
+
+    CompiledExpression ExpressionParser::CompileForLinearAnalysis(const string& formula, const Constants& constants)
+    {
+        if (formula.empty() || formula.size() > 512)
+        {
+            throw invalid_argument("Формула должна содержать от 1 до 512 символов");
+        }
+
+        return Parser(formula, constants, true).Parse();
     }
 }

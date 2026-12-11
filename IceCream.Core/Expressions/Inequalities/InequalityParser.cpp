@@ -195,7 +195,25 @@ namespace IceCream::Core::Inequalities
                 const char* symbol = operation == ComparisonOperator::Less ? " < " :
                     operation == ComparisonOperator::LessOrEqual ? " <= " :
                     operation == ComparisonOperator::Greater ? " > " : " >= ";
-                result.emplace_back(difference, relation, parts.expressions[i] + symbol + parts.expressions[i + 1]);
+
+                // Приводим неравенство к виду g(x,y,z) < 0 или g(x,y,z) <= 0.
+                string formula;
+
+                if (reversed)
+                {
+                    formula = "(" + parts.expressions[i + 1] + ")-(" + parts.expressions[i] + ")";
+                }
+                else
+                {
+                    formula = "(" + parts.expressions[i] + ")-(" + parts.expressions[i + 1] + ")";
+                }
+
+                // Определяем коэффициенты плоскости.
+                auto coefficients = Expressions::LinearAnalyzer::TryAnalyze(formula, constants);
+
+                result.emplace_back(difference, relation,
+                    parts.expressions[i] + symbol + parts.expressions[i + 1],
+                    coefficients);
             }
         }
 

@@ -2,11 +2,16 @@
 
 namespace IceCream::Core::Geometry
 {
-	TriangleMesh::TriangleMesh(std::vector<Point3D> vertices, std::vector<int> indices)
+	TriangleMesh::TriangleMesh(std::vector<Point3D> vertices, std::vector<int> indices, std::vector<size_t> smoothingGroups)
 	{
 		if (indices.size() % 3 != 0)
 		{
 			throw std::invalid_argument("Количество индексов должно быть кратно трём.");
+		}
+
+		if (!smoothingGroups.empty() && smoothingGroups.size() != indices.size() / 3)
+		{
+			throw std::invalid_argument("Количество групп сглаживания не соответствует количеству треугольников.");
 		}
 
 		for (const auto& vertex : vertices)
@@ -27,6 +32,7 @@ namespace IceCream::Core::Geometry
 
 		vertices_ = std::move(vertices);
 		indices_ = std::move(indices);
+		smoothingGroups_ = std::move(smoothingGroups);
 	}
 
 	std::tuple<Point3D, Point3D, Point3D> TriangleMesh::GetTriangle(size_t triangleIndex) const

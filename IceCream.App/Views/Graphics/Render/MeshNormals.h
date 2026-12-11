@@ -22,6 +22,7 @@ namespace IceCream::App::Views::Graphics
         const std::vector<std::array<float, 4>>& colors,
         double creaseAngleDegrees = 40.0)
     {
+        const auto& smoothingGroups = mesh.SmoothingGroups();
         const auto& points = mesh.Vertices();
         const auto& indices = mesh.Indices();
         const size_t triangleCount = mesh.TriangleCount();
@@ -148,6 +149,13 @@ namespace IceCream::App::Views::Graphics
 
             const EdgeUse& a = uses[0];
             const EdgeUse& b = uses[1];
+
+            // Не смешиваем нормали разных групп сглаживания.
+            if (!smoothingGroups.empty() && smoothingGroups[a.Triangle] != smoothingGroups[b.Triangle])
+            {
+                continue;
+            }
+
             const glm::dvec3& na = faceNormals[a.Triangle];
             const glm::dvec3& nb = faceNormals[b.Triangle];
 

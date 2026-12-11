@@ -16,5 +16,7 @@ namespace IceCream::Core::Expressions
 		static CompiledExpression CompileBound(const std::string& formula, const Constants& constants = {});
 
 		static CompiledExpression CompileEquation(const std::string& formula, const Constants& constants = {});
+
+		static CompiledExpression CompileForLinearAnalysis(const std::string& formula, const Constants& constants = {});
 	};
 }
